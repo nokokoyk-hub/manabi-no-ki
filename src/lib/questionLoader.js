@@ -41,6 +41,10 @@ const dbToAppFormat = (row) => ({
   clockTime: row.clock_time
     ? (typeof row.clock_time === 'string' ? JSON.parse(row.clock_time) : row.clock_time)
     : undefined,
+  // 2026-12-03: 見える補助（例: 曜日カレンダー）。null＝なし
+  visual: row.visual
+    ? (typeof row.visual === 'string' ? JSON.parse(row.visual) : row.visual)
+    : undefined,
   explanation: row.explanation || undefined,
   explanationAdvanced: row.explanation_advanced || undefined,
   difficulty: row.grade_level,

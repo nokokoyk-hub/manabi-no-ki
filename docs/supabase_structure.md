@@ -3,6 +3,7 @@
 > このファイルはSupabaseのDB設計の正本です。
 > テーブル変更・RLS変更・トリガー変更・Cron変更時は必ずこのファイルも更新すること。
 > 追記: 2026-12-03（JST）`profiles.fruit_collection` に `evolution`（がんばり進化の回数）を追加。表・制約・権限の変更なし。
+> 追記: 2026-12-03（JST）`questions.visual`（jsonb, null可）を追加（migration `add_questions_visual`）。既存行は null のまま。読み取りは既存の「Allow anonymous read」ポリシーで全列が対象。書き込みは引き続きRLSで不可。
 > 最終更新: 2026-11-02（JST）。本番DBを**読み取り専用**で照会し、現行コード（main `1277954`）と突き合わせて全面更新。
 > 前回: 2026-07-02（スレッド30）
 > 追記: 2026-11-02 17:50頃（JST）マイグレーション `relax_learning_mode_and_fruits_checks` を適用（§10 の2件を解決）。下の「この版で確認した範囲」は照会時点の記録。
@@ -196,6 +197,7 @@
 | `explanation` | text | YES | null | 解説（ひらがな版）。832/832問 |
 | `explanation_advanced` | text | YES | null | 解説（漢字版）。832/832問 |
 | `clock_time` | jsonb | YES | null | 時計問題用データ |
+| `visual` | jsonb | YES | null | 見える補助の絵（2026-12-03追加、migration `add_questions_visual`）。null＝絵なし。曜日カレンダー: `{"kind":"week","start":0〜6(0=日),"offset":±N,"startLabel"?:"きょう"}`。描画は `src/components/WeekCalendar.js`。種類（kind）を増やす時は表を変えずに中身を足す |
 | `active` | boolean | NO | true | falseで出題されなくなる（11/2時点 全問true） |
 | `created_at` | timestamptz | YES | now() | 作成日時 |
 | `updated_at` | timestamptz | YES | now() | 更新日時（トリガーなし。手動更新時は自分で更新する） |
