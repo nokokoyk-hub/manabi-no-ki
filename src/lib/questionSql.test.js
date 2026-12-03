@@ -3,6 +3,8 @@
 //
 // docs/sql に ある「insert into public.questions … values」の 行を ぜんぶ よんで しらべる。
 // あたらしい SQLファイルを docs/sql に おけば、何も しなくても この チェックが かかる。
+// まちがいの 選択肢を 作りなおす「update public.questions … from (values …)」の ファイル
+// （2026-12-03_distractors_lv1-2.sql の 形）も よむ。こたえの 文字が かわって いないかも しらべる。
 //
 // しらべること：
 //   1. こたえの ばんごうが 選択肢の はんいに あるか、選択肢が 4つとも ちがうか
@@ -21,8 +23,13 @@ const SQL_DIR = path.join(__dirname, '../../docs/sql');
 // options, options_advanced（または null）, correct の ならびを よみとる
 const ROW = /'(\[[^']*\])'::jsonb, (?:'\[[^']*\]'::jsonb|null), (\d+), '/;
 
-const readRows = () => fs.readdirSync(SQL_DIR).filter(f => f.endsWith('.sql')).flatMap(file => {
-  const sql = fs.readFileSync(path.join(SQL_DIR, file), 'utf8');
+// update の 行：(question_id, answer, options, options_advanced, correct, old_options)
+const UPDATE_ROW = /^ {2}\('([^']+)', '([^']*)', '(\[[^']*\])'::jsonb, (?:'(\[[^']*\])'::jsonb|null), (\d+), '(\[[^']*\])'::jsonb\),?$/;
+
+const sqlFiles = () => fs.readdirSync(SQL_DIR).filter(f => f.endsWith('.sql'))
+  .map(file => ({ file, sql: fs.readFileSync(path.join(SQL_DIR, file), 'utf8') }));
+
+const readRows = () => sqlFiles().flatMap(({ file, sql }) => {
   if (!/insert into public\.questions/i.test(sql)) return [];
   return sql.split('\n').filter(line => line.startsWith("  ('")).map(line => {
     const m = line.match(ROW);
@@ -30,7 +37,33 @@ const readRows = () => fs.readdirSync(SQL_DIR).filter(f => f.endsWith('.sql')).f
   });
 });
 
-const rows = readRows();
+const readUpdates = () => sqlFiles().flatMap(({ file, sql }) => {
+  if (!/update public\.questions/i.test(sql) || !/old_options/.test(sql)) return [];
+  return sql.split('\n').filter(line => line.startsWith("  ('")).map(line => {
+    const m = line.match(UPDATE_ROW);
+    return m
+      ? { file, id: m[1], answer: m[2], options: JSON.parse(m[3]), advanced: m[4] ? JSON.parse(m[4]) : null, correct: Number(m[5]), old: JSON.parse(m[6]) }
+      : { file, id: line.slice(0, 40), options: null };
+  });
+});
+
+const updates = readUpdates();
+const rows = readRows().concat(updates);
+
+test('まちがいを 作りなおす SQLは、こたえの 文字を かえず、漢字版も そろっている', () => {
+  expect(updates.length).toBeGreaterThan(0);
+  updates.forEach(u => {
+    const report = { id: u.id };
+    expect({ ...report, parsed: !!u.options }).toEqual({ ...report, parsed: true });
+    expect({ ...report, answer: u.options[u.correct] }).toEqual({ ...report, answer: u.answer });
+    expect({ ...report, wasAnswer: u.old.includes(u.answer) }).toEqual({ ...report, wasAnswer: true });
+    expect({ ...report, sortable: isNumericOptions(u.options) }).toEqual({ ...report, sortable: true });
+    // DBの ならびも 画面と おなじ 小さい順に して ある
+    expect({ ...report, sameAsScreen: arrangeOptions(u) === u }).toEqual({ ...report, sameAsScreen: true });
+    if (u.advanced) expect({ ...report, advanced: u.advanced.length }).toEqual({ ...report, advanced: u.options.length });
+  });
+  expect(new Set(updates.map(u => u.id)).size).toBe(updates.length);
+});
 
 test('問題の SQLが よみとれて、こたえの ばんごうと 選択肢が ただしい', () => {
   expect(rows.length).toBeGreaterThan(0);
