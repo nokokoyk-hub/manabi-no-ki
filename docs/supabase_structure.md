@@ -193,7 +193,7 @@
 | `hint` | text | YES | null | ヒント |
 | `options` | jsonb | NO | — | 選択肢 |
 | `options_advanced` | jsonb | YES | null | 選択肢（漢字版）。NULLならoptionsにフォールバック。正解インデックスは共通 |
-| `correct` | integer | NO | — | 正解インデックス |
+| `correct` | integer | NO | — | 正解インデックス（`options` の何番目か、0始まり）。**画面では選択肢を並べかえる**（ことば＝ランダム、数字＝小さい順。`src/lib/optionOrder.js`、v1.0.19〜）ので、表示位置とは一致しない。偏りの点検は `docs/sql/audit_answer_position.sql` |
 | `explanation` | text | YES | null | 解説（ひらがな版）。832/832問 |
 | `explanation_advanced` | text | YES | null | 解説（漢字版）。832/832問 |
 | `clock_time` | jsonb | YES | null | 時計問題用データ |

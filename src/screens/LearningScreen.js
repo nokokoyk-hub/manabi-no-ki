@@ -15,6 +15,8 @@
 //   - ⭕／もういっぽ は ボタンの かどの シールに（文字が おれまがらない）
 //   - こたえた あとは ほかの せんたくしを うすく、まちがえた時は「こたえは「…」」を そえる
 //   - ヒントは きいろい ふせんに、フィードバックは 画面に 見えるところまで そっと スクロール
+// v1.0.19: 選択肢の ならびを 出題ごとに まぜる（こたえが 2ばんめに かたよっていたため）（2026/12/03）
+//   - ことばの 選択肢は ランダム、数字の 選択肢は 小さい順。くわしくは lib/optionOrder.js
 // ============================================
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -27,6 +29,7 @@ import { PageHeader } from '../components/ForestUI';
 import { getTodayQuestions, getQuestionsByCategory, getQuestionsBySubject } from '../lib/questionLoader';
 import { getCharaMessage } from '../constants/mameMessages';
 import { recordAnswer } from '../lib/storage';
+import { arrangeQuestions } from '../lib/optionOrder';
 const MODE_LABELS = {
   mission: 'きょうの ミッション',
   okurigana: 'おくりがな れんしゅう',
@@ -94,7 +97,8 @@ const LearningScreen = ({
       try {
         let qs;
         if (mode === 'okurigana') qs = await getQuestionsByCategory('okurigana', 5, subjectLevels);else if (mode === 'clock') qs = await getQuestionsBySubject('とけい', 5, subjectLevels);else if (mode === 'math') qs = await getQuestionsBySubject('さんすう', 5, subjectLevels);else if (mode === 'kokugo') qs = await getQuestionsBySubject('こくご', 5, subjectLevels);else if (mode === 'rika') qs = await getQuestionsBySubject('りか', 5, subjectLevels);else if (mode === 'genso') qs = await getQuestionsBySubject('げんそ', 5, subjectLevels);else if (mode === 'shakai') qs = await getQuestionsBySubject('しゃかい', 5, subjectLevels);else if (mode === 'doutoku') qs = await getQuestionsBySubject('どうとく', 5, subjectLevels);else qs = await getTodayQuestions(8, subjectLevels);
-        setQuestions(qs || []);
+        // こたえの 場所が かたよらない ように、画面に 出す 前に 選択肢を ならべかえる（DBは そのまま）
+        setQuestions(arrangeQuestions(qs));
       } catch (err) {
         console.error('問題取得エラー:', err);
         setQuestions([]);
