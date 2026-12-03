@@ -12,6 +12,7 @@ export const RARITY = {
   RARE:       'rare',
   SUPER_RARE: 'super_rare',
   LEGEND:     'legend',
+  SUPER_LEGEND: 'super_legend', // 🌟 2026-12: 進化キャラ専用。ガチャでは出ない（GACHA_RARITIES 参照）
 };
 
 export const RARITY_INFO = {
@@ -19,10 +20,14 @@ export const RARITY_INFO = {
   [RARITY.RARE]:       { label: 'レア',           emoji: '⭐', color: '#FF9800', bgColor: '#FFF3E0', weight: 30 },
   [RARITY.SUPER_RARE]: { label: 'スーパーレア',   emoji: '💎', color: '#9C27B0', bgColor: '#F3E5F5', weight: 15 },
   [RARITY.LEGEND]:     { label: 'レジェンド',     emoji: '👑', color: '#FFD700', bgColor: '#FFFDE7', weight: 5  },
+  [RARITY.SUPER_LEGEND]: { label: 'スーパーレジェンド', emoji: '🌟', color: '#E040FB', bgColor: '#FCE4FF', weight: 0 },
 };
 
+// ガチャ抽選に使うレアリティ（スーパーレジェンドは「がんばり進化」でしか手に入らない）
+export const GACHA_RARITIES = [RARITY.NORMAL, RARITY.RARE, RARITY.SUPER_RARE, RARITY.LEGEND];
+
 // ==============================
-// フルーツ定義（37種）
+// フルーツ定義（果実37種＋キャラ6体＋進化キャラ6体＝49種）
 // 画像追加時はここに1行追加するだけ！
 // ==============================
 export const FRUITS = [
@@ -89,7 +94,30 @@ export const FRUITS = [
   { id: 'guardian',   name: 'ガーディ',     type: 'character', rarity: RARITY.SUPER_RARE, image: '/public/images/fruits/chara_guardian.png',   emoji: '🤖' },
   { id: 'raidora',    name: 'ライドラ',     type: 'character', rarity: RARITY.LEGEND,     image: '/public/images/fruits/chara_raidora.png',   emoji: '🐉' },
   { id: 'himenya',    name: 'ひめにゃ',     type: 'character', rarity: RARITY.LEGEND,     image: '/public/images/fruits/chara_himenya.png',   emoji: '🐱' },
+
+  // --- 🌟 進化キャラ（2026-12 がんばり進化）---
+  // ガチャでは出ない。元のキャラを先生にしてミッションを EVOLUTION_MISSIONS 回クリアすると進化して手に入る
+  { id: 'lunapi',     name: 'るなぴ',       type: 'character', rarity: RARITY.SUPER_LEGEND, evolvesFrom: 'momopi',   image: '/public/images/fruits/chara_lunapi.png',     emoji: '🌙' },
+  { id: 'cosmonya',   name: 'コスモにゃ',   type: 'character', rarity: RARITY.SUPER_LEGEND, evolvesFrom: 'himenya',  image: '/public/images/fruits/chara_cosmonya.png',   emoji: '🌌' },
+  { id: 'hoshipokke', name: 'ほしぽっけ',   type: 'character', rarity: RARITY.SUPER_LEGEND, evolvesFrom: 'pokke',    image: '/public/images/fruits/chara_hoshipokke.png', emoji: '🧭' },
+  { id: 'momodora',   name: 'ももドラ',     type: 'character', rarity: RARITY.SUPER_LEGEND, evolvesFrom: 'raidora',  image: '/public/images/fruits/chara_momodora.png',   emoji: '🍑' },
+  { id: 'biricabuto', name: 'ビリカブト',   type: 'character', rarity: RARITY.SUPER_LEGEND, evolvesFrom: 'guardian', image: '/public/images/fruits/chara_biricabuto.png', emoji: '⚡' },
+  { id: 'fuwakujira', name: 'ふわくじら',   type: 'character', rarity: RARITY.SUPER_LEGEND, evolvesFrom: 'nijipiyo', image: '/public/images/fruits/chara_fuwakujira.png', emoji: '☁️' },
 ];
+
+// ==============================
+// 🌟 がんばり進化（2026-12）
+// ==============================
+// 元のキャラを先生にして「その日最初のミッション」を何回クリアすると進化するか
+export const EVOLUTION_MISSIONS = 7;
+
+// 元キャラID → 進化キャラID（FRUITS の evolvesFrom から自動生成）
+export const EVOLUTIONS = Object.fromEntries(
+  FRUITS.filter(f => f.evolvesFrom).map(f => [f.evolvesFrom, f.id])
+);
+
+/** 進化できる元キャラかどうか */
+export const canEvolve = (id) => Object.prototype.hasOwnProperty.call(EVOLUTIONS, id);
 
 // ==============================
 // エフェクト定義（レアリティ別）
@@ -114,6 +142,12 @@ export const EFFECTS = {
     shakeIntensity: 4,
   },
   [RARITY.LEGEND]: {
+    bg: '/public/images/fruits/effects/effect_stage_legend.png',
+    overlay: '/public/images/fruits/effects/effect_sparkles.png',
+    duration: 4000,
+    shakeIntensity: 6,
+  },
+  [RARITY.SUPER_LEGEND]: {
     bg: '/public/images/fruits/effects/effect_stage_legend.png',
     overlay: '/public/images/fruits/effects/effect_sparkles.png',
     duration: 4000,
@@ -145,21 +179,21 @@ export const CHARACTER_EFFECT = {
  * @returns {object} FRUITS配列の1要素（id, name, rarity, image）
  */
 export const rollGacha = () => {
-  // 1. レアリティを確率で決定
-  const totalWeight = Object.values(RARITY_INFO).reduce((sum, r) => sum + r.weight, 0);
+  // 1. レアリティを確率で決定（ガチャ用の4レアだけ。スーパーレジェンドは進化専用）
+  const totalWeight = GACHA_RARITIES.reduce((sum, r) => sum + RARITY_INFO[r].weight, 0);
   let roll = Math.random() * totalWeight;
   let selectedRarity = RARITY.NORMAL;
 
-  for (const [rarity, info] of Object.entries(RARITY_INFO)) {
-    roll -= info.weight;
+  for (const rarity of GACHA_RARITIES) {
+    roll -= RARITY_INFO[rarity].weight;
     if (roll <= 0) {
       selectedRarity = rarity;
       break;
     }
   }
 
-  // 2. そのレアリティの中からランダムに1つ選ぶ
-  const candidates = FRUITS.filter(f => f.rarity === selectedRarity);
+  // 2. そのレアリティの中からランダムに1つ選ぶ（進化キャラは念のため除外）
+  const candidates = FRUITS.filter(f => f.rarity === selectedRarity && !f.evolvesFrom);
   const selected = candidates[Math.floor(Math.random() * candidates.length)];
 
   return { ...selected };

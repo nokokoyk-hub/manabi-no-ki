@@ -12,7 +12,7 @@
 //
 // 配置: src/lib/fruitCollection.js
 // ============================================
-import { FRUITS, RARITY, RARITY_INFO } from './gachaData';
+import { FRUITS, RARITY, RARITY_INFO, EVOLUTIONS, EVOLUTION_MISSIONS, canEvolve } from './gachaData';
 import { supabase } from './supabase';
 import { getCurrentUserId } from './storage';
 
@@ -26,12 +26,26 @@ const COLLECTION_KEY = 'manabi_fruit_collection';
 //   totalHarvests: number,
 //   lastHarvestAt: string | null,
 //   migratedAt: string | null,   ← Supabase移行済みフラグ（v1.0.4追加）
+//   evolution: { [元キャラID]: number },  ← 2026-12 がんばり進化：その子を先生にしてクリアしたミッション回数
 // }
+// ⚠️ 項目を増やす時は normalizeCollection / mergeCollections の両方に足すこと（足さないと読み込み時に消える）
 const DEFAULT_COLLECTION = {
   items: {},
   totalHarvests: 0,
   lastHarvestAt: null,
+  evolution: {},
 };
+
+const KNOWN_IDS = new Set(FRUITS.map((f) => f.id));
+
+// 保存データの形をそろえる（古いデータ・欠けた項目があっても安全に扱う）
+const normalizeCollection = (data) => ({
+  ...(data && data.migratedAt ? { migratedAt: data.migratedAt } : {}),
+  items: (data && data.items) || { ...DEFAULT_COLLECTION.items },
+  totalHarvests: (data && data.totalHarvests) || DEFAULT_COLLECTION.totalHarvests,
+  lastHarvestAt: (data && data.lastHarvestAt) || DEFAULT_COLLECTION.lastHarvestAt,
+  evolution: (data && data.evolution) || { ...DEFAULT_COLLECTION.evolution },
+});
 
 // ==============================
 // 🧠 メモリキャッシュ
@@ -46,16 +60,11 @@ let cachedCollection = null;
 const loadFromLocalStorage = () => {
   try {
     const raw = localStorage.getItem(COLLECTION_KEY);
-    if (!raw) return { ...DEFAULT_COLLECTION, items: {} };
-    const parsed = JSON.parse(raw);
-    return {
-      items: parsed.items || {},
-      totalHarvests: parsed.totalHarvests || 0,
-      lastHarvestAt: parsed.lastHarvestAt || null,
-    };
+    if (!raw) return normalizeCollection(null);
+    return normalizeCollection(JSON.parse(raw));
   } catch (e) {
     console.error('🍎 localStorage読み込みエラー:', e);
-    return { ...DEFAULT_COLLECTION, items: {} };
+    return normalizeCollection(null);
   }
 };
 
@@ -121,7 +130,15 @@ const mergeCollections = (supabaseData, localData) => {
       localData.totalHarvests || 0
     ),
     lastHarvestAt: null,
+    evolution: {},
   };
+
+  // 🌟 進化の回数: 元キャラごとに多い方を採用（2台で遊んでも減らない）
+  [supabaseData.evolution, localData.evolution].forEach((evo) => {
+    Object.entries(evo || {}).forEach(([baseId, count]) => {
+      merged.evolution[baseId] = Math.max(merged.evolution[baseId] || 0, Number(count) || 0);
+    });
+  });
 
   // Supabaseのアイテムを全てコピー
   Object.entries(supabaseData.items || {}).forEach(([fruitId, item]) => {
@@ -182,26 +199,26 @@ export const initFruitCollection = async (userId) => {
   if (hasSupabase && !hasLocal) {
     // ☁️ Supabaseのみ → ローカルにコピー（機種変更・再インストール時）
     console.log('🍎 Supabaseからコレクション復元');
-    cachedCollection = supabaseData;
+    cachedCollection = normalizeCollection(supabaseData);
     saveToLocalStorage(cachedCollection);
   } else if (!hasSupabase && hasLocal) {
     // 📱 ローカルのみ → Supabaseにマイグレーション（初回同期）
     console.log('🍎 localStorage → Supabase マイグレーション実行');
     cachedCollection = {
-      ...localData,
+      ...normalizeCollection(localData),
       migratedAt: new Date().toISOString(),
     };
     await saveToSupabase(cachedCollection);
   } else if (hasSupabase && hasLocal) {
     // 🔀 両方にある → マージ（複数端末使用時）
     console.log('🍎 データマージ実行（Supabase + localStorage）');
-    cachedCollection = mergeCollections(supabaseData, localData);
+    cachedCollection = mergeCollections(normalizeCollection(supabaseData), localData);
     await saveToSupabase(cachedCollection);
     saveToLocalStorage(cachedCollection);
   } else {
     // 🌱 両方空 → 新規スタート
     console.log('🍎 コレクション新規開始');
-    cachedCollection = { ...DEFAULT_COLLECTION, items: {} };
+    cachedCollection = normalizeCollection(null);
   }
 
   return cachedCollection;
@@ -267,6 +284,45 @@ export const addFruitToCollection = (fruitId) => {
 };
 
 // ==============================
+// 🌟 がんばり進化（2026-12）
+// ==============================
+/**
+ * 元キャラを先生にしてクリアしたミッション回数
+ */
+export const getEvolutionCount = (collection, baseId) => {
+  return Number((collection && collection.evolution && collection.evolution[baseId]) || 0);
+};
+
+/**
+ * 先生（元キャラ）でミッションを1回クリアしたことを記録する
+ * - その日最初のミッションのときだけ呼ぶ（木の成長と同じルール）
+ * - EVOLUTION_MISSIONS 回に届いたら進化キャラを図鑑に入れる（収穫回数は増やさない）
+ * @param {string} baseId - 先生にしていたキャラID
+ * @returns {{ collection: object, count: number, evolvedId: string|null } | null}
+ *          進化の対象外（元キャラでない・未入手・進化済み）なら null
+ */
+export const recordEvolutionMission = (baseId) => {
+  if (!canEvolve(baseId)) return null;
+  const collection = loadFruitCollection();
+  const evolvedId = EVOLUTIONS[baseId];
+  if (!collection.items[baseId] || collection.items[evolvedId]) return null;
+
+  const evolution = { ...(collection.evolution || {}) };
+  const count = Math.min(getEvolutionCount(collection, baseId) + 1, EVOLUTION_MISSIONS);
+  evolution[baseId] = count;
+  const updated = { ...collection, evolution, items: { ...collection.items } };
+
+  let justEvolved = null;
+  if (count >= EVOLUTION_MISSIONS) {
+    updated.items[evolvedId] = { count: 1, firstGotAt: new Date().toISOString(), evolved: true };
+    justEvolved = evolvedId;
+  }
+
+  saveFruitCollection(updated);
+  return { collection: updated, count, evolvedId: justEvolved };
+};
+
+// ==============================
 // 🧹 キャッシュクリア（ログアウト/アカウント切替時用）
 // App.jsの handleLogout / checkAndSwitchUser から呼ぶ
 // ==============================
@@ -283,7 +339,8 @@ export const clearFruitCollectionCache = () => {
  * コレクション済みのフルーツ種類数（ユニーク数）
  */
 export const getCollectedCount = (collection) => {
-  return Object.keys(collection.items).length;
+  // 図鑑にいる種類だけ数える（古い版に戻した時などに知らないIDがあっても数がずれない）
+  return Object.keys((collection && collection.items) || {}).filter((id) => KNOWN_IDS.has(id)).length;
 };
 
 /**

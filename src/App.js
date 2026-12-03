@@ -25,11 +25,13 @@ import PrivacyScreen from './screens/PrivacyScreen';
 import TokushohoScreen from './screens/TokushohoScreen';
 import HowToScreen from './screens/HowToScreen';
 import HarvestScreen from './screens/HarvestScreen';
+import EvolutionScreen from './screens/EvolutionScreen';
+import { GROWTH_FX_ENABLED } from './constants/growthEffects';
 import UpdateBanner from './components/UpdateBanner';
 import PremiumGate from './components/PremiumGate';
 import { rollGacha, isGachaCharacter, getFruitById } from './lib/gachaData';
 // ★v1.0.4変更: initFruitCollection, clearFruitCollectionCache を追加
-import { loadFruitCollection, addFruitToCollection, isNewFruit, initFruitCollection, clearFruitCollectionCache } from './lib/fruitCollection';
+import { loadFruitCollection, addFruitToCollection, isNewFruit, initFruitCollection, clearFruitCollectionCache, recordEvolutionMission } from './lib/fruitCollection';
 import {
   loadProgress,
   saveProgress,
@@ -61,7 +63,7 @@ import { getNextPuzzle } from './data/puzzles';
 import { supabase } from './lib/supabase';
 
 // eslint-disable-next-line no-unused-vars
-export const APP_VERSION = '1.0.14';
+export const APP_VERSION = '1.0.15';
 
 function App() {
   // ===== 🔐 認証状態（Phase A）=====
@@ -120,6 +122,7 @@ function App() {
           setCostumeData(createDefaultCostumeData());
           setPuzzleData({ completed: [], current: null });
           setSubjectLevels({});
+          setPendingEvolution(null);
           console.log('🔄 アカウント変更: stateもリセット完了');
         }
 
@@ -265,7 +268,8 @@ function App() {
       clearFruitCollectionCache();
       setPetName(null);
       setRobotName(null);
-      setFruitCollection({ items: {}, totalHarvests: 0, lastHarvestAt: null });
+      setFruitCollection({ items: {}, totalHarvests: 0, lastHarvestAt: null, evolution: {} });
+      setPendingEvolution(null);
       setScreen('home');
     } catch (e) {
       console.error('ログアウトエラー:', e);
@@ -294,6 +298,7 @@ function App() {
   const [fruitCollection, setFruitCollection] = useState(() => loadFruitCollection());
   const [harvestedFruit, setHarvestedFruit] = useState(null);  // ガチャ結果表示用
   const [harvestedIsNew, setHarvestedIsNew] = useState(false); // NEW!バッジ用
+  const [pendingEvolution, setPendingEvolution] = useState(null); // 🌟 2026-12 がんばり進化: { from, to }（ホームの成長演出のあとに表示）
 
   // ローディング状態
   const [isLoading, setIsLoading] = useState(true);
@@ -419,6 +424,15 @@ function App() {
       }
 
       setGrowthEvent(eventType); // 🎬 ホーム帰還時に演出再生
+
+      // 🌟 がんばり進化（2026-12）: 先生が進化できるキャラなら回数を記録。届いたら図鑑に入れて演出を予約
+      const evo = recordEvolutionMission(selectedCharacter);
+      if (evo) {
+        setFruitCollection(evo.collection);
+        if (evo.evolvedId) {
+          setPendingEvolution({ from: getFruitById(selectedCharacter), to: getFruitById(evo.evolvedId) });
+        }
+      }
     }
 
     const newTodayDone = learningMode === 'mission' ? true : todayDone;
@@ -469,7 +483,7 @@ function App() {
 
     // セッション記録
     await recordSession(learningMode, score, totalQuestions || 5);
-  }, [leaves, flowers, fruits, streak, todayDone, learningMode]);
+  }, [leaves, flowers, fruits, streak, todayDone, learningMode, selectedCharacter]);
 
   // 🍎 収穫ハンドラ: 実をタップ → ガチャ → 演出表示
   const handleHarvest = useCallback(() => {
@@ -780,6 +794,15 @@ function App() {
           isNew={harvestedIsNew}
           onCollection={() => { handleHarvestClose(); setScreen("collection"); }}
           onClose={handleHarvestClose}
+        />
+      )}
+      {pendingEvolution && screen === 'home' && !harvestedFruit && !(growthEvent && GROWTH_FX_ENABLED) && (
+        <EvolutionScreen
+          from={pendingEvolution.from}
+          to={pendingEvolution.to}
+          onClose={() => setPendingEvolution(null)}
+          onCollection={() => { setPendingEvolution(null); setScreen('collection'); }}
+          onMakeTeacher={() => { handleCharacterChange(pendingEvolution.to.id); setPendingEvolution(null); }}
         />
       )}
     </>
