@@ -200,6 +200,39 @@ test('８問を手動で進め、各回答と完了を一度だけ通知する',
   expect(complete).toHaveBeenCalledTimes(1);
   expect(complete).toHaveBeenCalledWith(7, 8);
 });
+test('ながい せんたくしは 1れつ、こたえた後は かどの シールと「こたえは」で しらせる', async () => {
+  getTodayQuestions.mockResolvedValue([{
+    id: 'd1',
+    question: 'ほんとうの「リーダーシップ」とは？',
+    options: ['めいれいする こと', 'みんなの ちからを ひきだし いっしょに すすむこと', 'じぶんだけ めだつこと', 'ひとに まかせること'],
+    correct: 1,
+    explanation: 'いっしょに すすむ ひとだよ。',
+    subject: 'どうとく'
+  }, {
+    id: 'm1',
+    question: '8 + 5 = ？',
+    options: ['3', '11', '12', '13'],
+    correct: 3,
+    subject: 'さんすう'
+  }]);
+  await act(async () => root.render(<LearningScreen onComplete={jest.fn()} onBack={jest.fn()} />));
+  const grid = () => host.querySelector('.mn-answer-grid');
+  expect(grid().classList.contains('is-list')).toBe(true);
+  expect(host.querySelector('.mn-answer-badge')).toBeNull();
+  await click(host.querySelectorAll('.mn-answer')[0]);
+  expect(grid().classList.contains('is-answered')).toBe(true);
+  expect(host.querySelector('.mn-answer.is-wrong .mn-answer-badge').textContent).toBe('もういっぽ');
+  expect(host.querySelector('.mn-answer.is-correct .mn-answer-badge').textContent).toBe('⭕ こたえ');
+  expect(host.querySelector('.mn-answer.is-wrong .mn-answer-text').textContent).toBe('めいれいする こと');
+  expect(host.querySelector('.mn-feedback').classList.contains('is-wrong')).toBe(true);
+  expect(host.querySelector('.mn-feedback-answer').textContent).toBe('⭕ こたえは「みんなの ちからを ひきだし いっしょに すすむこと」');
+  await click(button('つぎの もんだいへ'));
+  expect(grid().classList.contains('is-list')).toBe(false);
+  await click(host.querySelectorAll('.mn-answer')[3]);
+  expect(host.querySelector('.mn-feedback').classList.contains('is-correct')).toBe(true);
+  expect(host.querySelector('.mn-feedback-answer')).toBeNull();
+  expect(host.querySelectorAll('.mn-answer-badge')).toHaveLength(1);
+});
 test('収穫の通常演出は段階的に進み、図鑑への完了通知は一度だけ', async () => {
   jest.useFakeTimers();
   const close = jest.fn(),

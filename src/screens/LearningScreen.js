@@ -10,6 +10,11 @@
 //   - パーフェクト: medal→cry_happy
 //   - コンボバッジ強化
 // v1.0.13: CharacterDisplay経由に統一（ガチャキャラ せんせい対応）（2026/07/21）
+// v1.0.18: 問題画面の みやすさ改善（2026/12/03）
+//   - こたえが ながい問題（どうとく など）は 1れつの リストで 出す
+//   - ⭕／もういっぽ は ボタンの かどの シールに（文字が おれまがらない）
+//   - こたえた あとは ほかの せんたくしを うすく、まちがえた時は「こたえは「…」」を そえる
+//   - ヒントは きいろい ふせんに、フィードバックは 画面に 見えるところまで そっと スクロール
 // ============================================
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -67,6 +72,10 @@ const getResultPose = (score, total) => {
   if (rate >= 0.5) return 'happy';
   return 'cheer';
 };
+// せんたくしの どれかが この文字数（空白は のぞく）より ながければ、2れつでは なく 1れつに する
+export const LIST_LAYOUT_CHARS = 8;
+const textLength = s => String(s ?? '').replace(/\s/g, '').length;
+export const isListLayout = (options = []) => options.some(o => textLength(o) > LIST_LAYOUT_CHARS);
 const LearningScreen = ({
   mode = 'mission',
   subjectLevels,
@@ -110,13 +119,24 @@ const LearningScreen = ({
   const [hintOpen, setHintOpen] = useState(false);
   const answerLock = useRef(false),
     completeLock = useRef(false),
-    questionTitle = useRef(null);
+    questionTitle = useRef(null),
+    feedbackRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
     questionTitle.current?.focus({
       preventScroll: true
     });
   }, [currentQ, isLoadingQ, finished]);
+  // こたえた あと、「つぎへ」ボタンが 画面の外なら 見える ところまで そっと うごかす（見えていれば うごかない）
+  useEffect(() => {
+    const el = feedbackRef.current;
+    if (!showResult || !el || typeof el.scrollIntoView !== 'function') return;
+    const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    el.scrollIntoView({
+      block: 'nearest',
+      behavior: quiet ? 'auto' : 'smooth'
+    });
+  }, [showResult]);
   useEffect(() => {
     if (!showStar) return;
     const timer = setTimeout(() => setShowStar(false), 1200);
@@ -165,15 +185,22 @@ const LearningScreen = ({
   };
   const options = displayMode === 'kanji' && q.optionsAdvanced?.length === q.options.length ? q.optionsAdvanced : q.options;
   const explanation = displayMode === 'kanji' && q.explanationAdvanced ? q.explanationAdvanced : q.explanation;
+  const isCorrect = selected === q.correct;
+  const gridClass = 'mn-answer-grid' + (isListLayout(options) ? ' is-list' : '') + (showResult ? ' is-answered' : '');
+  const answerClass = idx => 'mn-answer' + (showResult && idx === q.correct ? ' is-correct' : showResult && idx === selected ? ' is-wrong' : '');
   return <main className="mn-page mn-learning">
     <StarBurst show={showStar} /><PageHeader title={MODE_LABELS[mode] || 'れんしゅう'} onBack={onBack} />
     <div className="mn-question-progress"><progress value={currentQ + (showResult ? 1 : 0)} max={questions.length} aria-label="もんだいの進みぐあい" /><b>{currentQ + 1} / {questions.length}もん</b></div>
     <p className="mn-question-meta">{q.subjectEmoji} {q.subject} ・ レベル{q.gradeLevel || 1}</p>
     <section className="mn-question"><h2 ref={questionTitle} tabIndex={-1}>{displayMode === 'kanji' && q.questionAdvanced ? q.questionAdvanced : q.question}</h2>{q.type === 'clock' && q.clockTime && <ClockSVG hour={q.clockTime.hour} minute={q.clockTime.minute} />}{q.visual?.kind === 'week' && <WeekCalendar visual={q.visual} kanji={displayMode === 'kanji'} showSteps={hintOpen || showResult} showAnswer={showResult} />}{q.visual?.kind === 'tenframe' && <TenFrame visual={q.visual} kanji={displayMode === 'kanji'} showSteps={hintOpen || showResult} showAnswer={showResult} />}
-      {q.hint && <><button className="mn-hint" aria-expanded={hintOpen} aria-controls="question-hint" onClick={() => setHintOpen(!hintOpen)}>💡 {hintOpen ? 'ヒントを とじる' : 'ヒントを みる'}</button><p id="question-hint" hidden={!hintOpen}>{q.hint}</p></>}
+      {q.hint && <><button className="mn-hint" aria-expanded={hintOpen} aria-controls="question-hint" onClick={() => setHintOpen(!hintOpen)}>💡 {hintOpen ? 'ヒントを とじる' : 'ヒントを みる'}</button><p id="question-hint" className="mn-hint-text" hidden={!hintOpen}>{q.hint}</p></>}
     </section>
-    <div className="mn-answer-grid">{options.map((opt, idx) => <button key={idx} disabled={showResult} className={'mn-answer' + (showResult && idx === q.correct ? ' is-correct' : showResult && idx === selected ? ' is-wrong' : '')} onClick={() => handleSelect(idx)}><span className="mn-answer-number" aria-hidden="true">{idx + 1}</span><span>{opt}{showResult && idx === q.correct ? ' ⭕' : showResult && idx === selected ? ' もういっぽ！' : ''}</span></button>)}</div>
-    {showResult ? <section className="mn-feedback" role="status"><h3>{selected === q.correct ? '🌟 せいかい！' : '🌱 いっしょに たしかめよう'}</h3>{explanation && <p>{explanation}</p>}<button className="reward-primary" onClick={next}>{currentQ === questions.length - 1 ? 'けっかを みる' : 'つぎの もんだいへ'} <span aria-hidden="true">›</span></button></section> : <p className="mn-note">こたえを １つ えらんでね</p>}
+    <div className={gridClass}>{options.map((opt, idx) => <button key={idx} disabled={showResult} className={answerClass(idx)} onClick={() => handleSelect(idx)}>
+        <span className="mn-answer-number" aria-hidden="true">{idx + 1}</span><span className="mn-answer-text">{opt}</span>
+        {showResult && idx === q.correct && <span className="mn-answer-badge is-correct">⭕ こたえ</span>}
+        {showResult && idx === selected && idx !== q.correct && <span className="mn-answer-badge is-wrong">もういっぽ</span>}
+      </button>)}</div>
+    {showResult ? <section ref={feedbackRef} className={'mn-feedback ' + (isCorrect ? 'is-correct' : 'is-wrong')} role="status"><h3>{isCorrect ? '🌟 せいかい！' : '🌱 いっしょに たしかめよう'}</h3>{!isCorrect && options[q.correct] != null && <p className="mn-feedback-answer">⭕ こたえは「{options[q.correct]}」</p>}{explanation && <p>{explanation}</p>}<button className="reward-primary" onClick={next}>{currentQ === questions.length - 1 ? 'けっかを みる' : 'つぎの もんだいへ'} <span aria-hidden="true">›</span></button></section> : <p className="mn-note">こたえを １つ えらんでね</p>}
     <div className="mn-learning-coach"><CharacterDisplay character={selectedCharacter} pose={mamePose} message={mameMsg} size={75} name={displayName} /></div>
   </main>;
 };
