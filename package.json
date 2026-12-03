@@ -1,6 +1,6 @@
 {
   "name": "manabi-no-ki",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "private": true,
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",
