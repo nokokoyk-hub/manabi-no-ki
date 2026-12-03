@@ -181,7 +181,8 @@ test('８問を手動で進め、各回答と完了を一度だけ通知する',
   await click(button('ヒントを みる'));
   expect(host.querySelector('#question-hint').hidden).toBe(false);
   for (let i = 0; i < 8; i++) {
-    const answer = host.querySelectorAll('.mn-answer')[i === 0 ? 1 : 0];
+    // 選択肢は 出題ごとに まぜるので、ばんごうでは なく 文字で えらぶ
+    const answer = [...host.querySelectorAll('.mn-answer')].find(b => b.textContent.includes(i === 0 ? '別のこたえ' : '正しいこたえ'));
     await act(async () => {
       answer.click();
       answer.click();
@@ -219,7 +220,7 @@ test('ながい せんたくしは 1れつ、こたえた後は かどの シー
   const grid = () => host.querySelector('.mn-answer-grid');
   expect(grid().classList.contains('is-list')).toBe(true);
   expect(host.querySelector('.mn-answer-badge')).toBeNull();
-  await click(host.querySelectorAll('.mn-answer')[0]);
+  await click(button('めいれいする こと'));
   expect(grid().classList.contains('is-answered')).toBe(true);
   expect(host.querySelector('.mn-answer.is-wrong .mn-answer-badge').textContent).toBe('もういっぽ');
   expect(host.querySelector('.mn-answer.is-correct .mn-answer-badge').textContent).toBe('⭕ こたえ');
@@ -232,6 +233,35 @@ test('ながい せんたくしは 1れつ、こたえた後は かどの シー
   expect(host.querySelector('.mn-feedback').classList.contains('is-correct')).toBe(true);
   expect(host.querySelector('.mn-feedback-answer')).toBeNull();
   expect(host.querySelectorAll('.mn-answer-badge')).toHaveLength(1);
+});
+test('選択肢は 出題ごとに まざり、漢字モードでも こたえは ずれない（数字は 小さい順）', async () => {
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0); // まぜかたを きめうち：[b, c, d, a] の ならび
+  getTodayQuestions.mockResolvedValue([{
+    id: 'd2',
+    question: 'ないている こが いたら？',
+    options: ['わらう', 'こえを かける', 'にげる', 'しらんぷり'],
+    optionsAdvanced: ['笑う', '声を かける', '逃げる', '知らんぷり'],
+    correct: 1,
+    subject: 'どうとく'
+  }, {
+    id: 'm2',
+    question: '8 + 5 = ？',
+    options: ['13', '3', '12', '11'],
+    correct: 0,
+    subject: 'さんすう'
+  }]);
+  await act(async () => root.render(<LearningScreen displayMode="kanji" onComplete={jest.fn()} onBack={jest.fn()} />));
+  random.mockRestore();
+  const texts = () => [...host.querySelectorAll('.mn-answer-text')].map(s => s.textContent);
+  expect(texts()).toEqual(['声を かける', '逃げる', '知らんぷり', '笑う']);
+  await click(button('声を かける'));
+  expect(host.querySelector('.mn-feedback').classList.contains('is-correct')).toBe(true);
+  expect(recordAnswer).toHaveBeenLastCalledWith('d2', true);
+  await click(button('つぎの もんだいへ'));
+  expect(texts()).toEqual(['3', '11', '12', '13']);
+  await click(button('11'));
+  expect(recordAnswer).toHaveBeenLastCalledWith('m2', false);
+  expect(host.querySelector('.mn-feedback-answer').textContent).toBe('⭕ こたえは「13」');
 });
 test('収穫の通常演出は段階的に進み、図鑑への完了通知は一度だけ', async () => {
   jest.useFakeTimers();
