@@ -75,3 +75,29 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #56
 @keyframes wcHop{0%{opacity:0;transform:translateY(-14px) scale(.6)}60%{opacity:1;transform:translateY(2px) scale(1.1)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.wc-hop{animation:none}}
 @media(max-width:360px){.wc-cell{min-height:46px;font-size:12px}.week-calendar{padding:8px 5px 6px}}
+
+/* 2026-12-03 🍒 10の わく（TenFrame） */
+.ten-frame{margin:16px auto 4px;max-width:360px;padding:12px 10px 10px;border-radius:18px;background:#fbfaf1;border:1px solid #e1dcc0}
+.tf-frames{display:flex;align-items:center;justify-content:center;gap:8px}
+.tf-frame{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:5px;border-radius:10px;background:#fff;border:2px solid #cfc7a2;width:min(42%,140px)}
+.tf-frames>.tf-frame:only-child{width:min(70%,220px)}
+.tf-cell{aspect-ratio:1;border-radius:6px;background:#f6f3e3;display:flex;align-items:center;justify-content:center}
+.tf-cell.is-glow{background:#fff3c4;box-shadow:inset 0 0 0 2px #f0b43c;animation:tfGlow 1.2s ease-in-out infinite alternate}
+.tf-dot{display:block;width:72%;height:72%;border-radius:50%;background:#e2574c;box-shadow:inset 0 -2px 0 #00000022}
+.tf-dot.b{background:#4a8fd8}
+.tf-cell.is-moved{background:#e6f0fb}
+.tf-cell.is-moved .tf-dot{animation:tfMove .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i) * .25s)}
+.tf-cell.is-ghost .tf-dot{opacity:.18}
+.tf-plus{font-size:20px;font-weight:900;color:#7d7a62}
+.ten-frame figcaption{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:14px}
+.tf-steps{margin:0;padding-left:1.4em;text-align:left;font-size:14px;line-height:1.75;font-weight:700;color:#4d5a33}
+.tf-steps b{font-size:16px;color:#c4473b}
+.tf-cherry{position:relative;width:62px;height:62px;flex-shrink:0}
+.tf-cherry>span{position:absolute;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-weight:900;font-size:14px}
+.tf-cherry-top{left:19px;top:0;background:#4a8fd8;color:#fff}
+.tf-cherry-l{left:2px;bottom:0;background:#e6f0fb;color:#2b5d94;border:2px solid #4a8fd8}
+.tf-cherry-r{right:2px;bottom:0;background:#fff;color:#2b5d94;border:2px solid #4a8fd8}
+.tf-cherry .tf-cherry-stem{left:15px;top:20px;width:32px;height:20px;border-radius:0;background:none;border:2px solid #7aa83c;border-bottom:0;border-radius:16px 16px 0 0}
+@keyframes tfGlow{from{box-shadow:inset 0 0 0 2px #f0b43c}to{box-shadow:inset 0 0 0 2px #f0b43c,0 0 8px #ffd36a}}
+@keyframes tfMove{0%{opacity:0;transform:translateX(60px) scale(.6)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.tf-cell.is-glow,.tf-cell.is-moved .tf-dot{animation:none}}

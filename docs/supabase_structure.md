@@ -197,7 +197,7 @@
 | `explanation` | text | YES | null | 解説（ひらがな版）。832/832問 |
 | `explanation_advanced` | text | YES | null | 解説（漢字版）。832/832問 |
 | `clock_time` | jsonb | YES | null | 時計問題用データ |
-| `visual` | jsonb | YES | null | 見える補助の絵（2026-12-03追加、migration `add_questions_visual`）。null＝絵なし。曜日カレンダー: `{"kind":"week","start":0〜6(0=日),"offset":±N,"startLabel"?:"きょう"}`。描画は `src/components/WeekCalendar.js`。種類（kind）を増やす時は表を変えずに中身を足す |
+| `visual` | jsonb | YES | null | 見える補助の絵（2026-12-03追加、migration `add_questions_visual`）。null＝絵なし。曜日カレンダー: `{"kind":"week","start":0〜6(0=日),"offset":±N,"startLabel"?:"きょう"}`。描画は `src/components/WeekCalendar.js`。10のわく: `{"kind":"tenframe","a":8,"b":5}`（a+b≥11）／`{"kind":"tenframe","mode":"make10","a":8}`、`"show":"hint"` でヒント時のみ表示（`src/components/TenFrame.js`）。種類（kind）を増やす時は表を変えずに中身を足す |
 | `active` | boolean | NO | true | falseで出題されなくなる（11/2時点 全問true） |
 | `created_at` | timestamptz | YES | now() | 作成日時 |
 | `updated_at` | timestamptz | YES | now() | 更新日時（トリガーなし。手動更新時は自分で更新する） |
