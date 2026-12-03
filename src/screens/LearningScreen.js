@@ -16,6 +16,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import StarBurst from '../components/StarBurst';
 import ClockSVG from '../components/ClockSVG';
 import WeekCalendar from '../components/WeekCalendar';
+import TenFrame from '../components/TenFrame';
 import CharacterDisplay from '../components/CharacterDisplay';
 import { PageHeader } from '../components/ForestUI';
 import { getTodayQuestions, getQuestionsByCategory, getQuestionsBySubject } from '../lib/questionLoader';
@@ -168,7 +169,7 @@ const LearningScreen = ({
     <StarBurst show={showStar} /><PageHeader title={MODE_LABELS[mode] || 'れんしゅう'} onBack={onBack} />
     <div className="mn-question-progress"><progress value={currentQ + (showResult ? 1 : 0)} max={questions.length} aria-label="もんだいの進みぐあい" /><b>{currentQ + 1} / {questions.length}もん</b></div>
     <p className="mn-question-meta">{q.subjectEmoji} {q.subject} ・ レベル{q.gradeLevel || 1}</p>
-    <section className="mn-question"><h2 ref={questionTitle} tabIndex={-1}>{displayMode === 'kanji' && q.questionAdvanced ? q.questionAdvanced : q.question}</h2>{q.type === 'clock' && q.clockTime && <ClockSVG hour={q.clockTime.hour} minute={q.clockTime.minute} />}{q.visual?.kind === 'week' && <WeekCalendar visual={q.visual} kanji={displayMode === 'kanji'} showSteps={hintOpen || showResult} showAnswer={showResult} />}
+    <section className="mn-question"><h2 ref={questionTitle} tabIndex={-1}>{displayMode === 'kanji' && q.questionAdvanced ? q.questionAdvanced : q.question}</h2>{q.type === 'clock' && q.clockTime && <ClockSVG hour={q.clockTime.hour} minute={q.clockTime.minute} />}{q.visual?.kind === 'week' && <WeekCalendar visual={q.visual} kanji={displayMode === 'kanji'} showSteps={hintOpen || showResult} showAnswer={showResult} />}{q.visual?.kind === 'tenframe' && <TenFrame visual={q.visual} kanji={displayMode === 'kanji'} showSteps={hintOpen || showResult} showAnswer={showResult} />}
       {q.hint && <><button className="mn-hint" aria-expanded={hintOpen} aria-controls="question-hint" onClick={() => setHintOpen(!hintOpen)}>💡 {hintOpen ? 'ヒントを とじる' : 'ヒントを みる'}</button><p id="question-hint" hidden={!hintOpen}>{q.hint}</p></>}
     </section>
     <div className="mn-answer-grid">{options.map((opt, idx) => <button key={idx} disabled={showResult} className={'mn-answer' + (showResult && idx === q.correct ? ' is-correct' : showResult && idx === selected ? ' is-wrong' : '')} onClick={() => handleSelect(idx)}><span className="mn-answer-number" aria-hidden="true">{idx + 1}</span><span>{opt}{showResult && idx === q.correct ? ' ⭕' : showResult && idx === selected ? ' もういっぽ！' : ''}</span></button>)}</div>
