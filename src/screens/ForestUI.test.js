@@ -253,22 +253,31 @@ test('図鑑は所有数を表示し、ロック中の着せ替えは装着せ�
     items: {
       apple: {
         count: 3
+      },
+      pokke: {
+        count: 1
       }
     },
-    totalHarvests: 3
+    totalHarvests: 4,
+    evolution: {
+      pokke: 3
+    }
   }} fruits={0} onBack={jest.fn()} onMission={jest.fn()} />));
   const groupTitles = [...host.querySelectorAll('.zukan-group h3')].map(h => h.textContent.trim());
-  expect(groupTitles).toEqual(['👑 レジェンド', '💎 スーパーレア', '⭐ レア', '🍏 ノーマル']);
-  expect(host.querySelectorAll('.treasure-card')).toHaveLength(43);
-  expect(host.querySelectorAll('.treasure-card.undiscovered')).toHaveLength(42);
+  expect(groupTitles).toEqual(['🌟 スーパーレジェンド', '👑 レジェンド', '💎 スーパーレア', '⭐ レア', '🍏 ノーマル']);
+  expect(host.querySelectorAll('.treasure-card')).toHaveLength(49);
+  expect(host.querySelectorAll('.treasure-card.undiscovered')).toHaveLength(47);
+  // 🌟 元キャラ（ぽっけ）を持っていれば進化までの残り回数、持っていなければ「？？？」だけ
+  expect(host.querySelector('[aria-label="ぽっけの しんか まで あと4かい"]').textContent).toContain('あと4かい');
+  expect(host.querySelectorAll('.zukan-group.super_legend .evolve-left')).toHaveLength(1);
   const apple = host.querySelector('[aria-label="りんご 3こ"]');
   expect(apple.textContent).toContain('×3');
   expect(apple.className).not.toContain('undiscovered');
   expect(host.querySelector('.zukan-group.normal .zukan-group-head > span').textContent).toBe('1 / 13');
-  expect(host.querySelector('.zukan-progress').textContent).toContain('1 / 43');
-  expect(host.querySelector('.zukan-progress').textContent).toContain('2% コンプリート');
+  expect(host.querySelector('.zukan-progress').textContent).toContain('2 / 49');
+  expect(host.querySelector('.zukan-progress').textContent).toContain('4% コンプリート');
   await click(button('なかま'));
-  expect(host.querySelectorAll('.treasure-card')).toHaveLength(6);
+  expect(host.querySelectorAll('.treasure-card')).toHaveLength(12);
   expect(host.querySelector('.zukan-group.normal')).toBeNull();
   await click(button('すべて'));
   await click(button('きせかえ'));

@@ -22,7 +22,8 @@ import GardenBlossoms from '../components/GardenBlossoms';
 import { COLORS } from '../constants/colors';
 import { getCharaMessage, getStreakMessage } from '../constants/mameMessages';
 import { GROWTH_FX, GROWTH_FX_ENABLED } from '../constants/growthEffects';
-import { GACHA_CHARACTERS, isGachaCharacter, getFruitById } from '../lib/gachaData';
+import { GACHA_CHARACTERS, isGachaCharacter, getFruitById, canEvolve, EVOLUTIONS, EVOLUTION_MISSIONS } from '../lib/gachaData';
+import { getEvolutionCount } from '../lib/fruitCollection';
 const HomeScreen = ({
   leaves,
   flowers,
@@ -362,10 +363,13 @@ const HomeScreen = ({
           }, ...GACHA_CHARACTERS.map(f => ({
             id: f.id,
             name: f.name,
-            emoji: f.emoji
+            emoji: f.emoji,
+            evolvesFrom: f.evolvesFrom
           }))].map(opt => {
             const isOwned = opt.id === 'mame' || opt.id === 'robot' || !!fruitCollection?.items?.[opt.id];
             const isSelected = selectedCharacter === opt.id;
+            // 🌟 2026-12 がんばり進化: 元キャラには「しんかまで あと○」、未進化の進化キャラは入手方法を案内
+            const evolveLeft = isOwned && canEvolve(opt.id) && !fruitCollection?.items?.[EVOLUTIONS[opt.id]] ? Math.max(EVOLUTION_MISSIONS - getEvolutionCount(fruitCollection, opt.id), 1) : null;
             return <button key={opt.id} onClick={() => isOwned && handleSelectTeacher(opt.id)} disabled={!isOwned} style={{
               background: isSelected ? '#FFF3E0' : isOwned ? 'white' : '#F5F5F5',
               border: isSelected ? '2px solid #FF9800' : '2px solid #E0E0E0',
@@ -389,8 +393,16 @@ const HomeScreen = ({
                 color: isSelected ? '#EF6C00' : isOwned ? COLORS.text : COLORS.textLight,
                 lineHeight: 1.3
               }}>
-                      {isOwned ? opt.name : 'ガチャで ゲットしよう！'}
+                      {isOwned ? opt.name : opt.evolvesFrom ? 'しんかで あえるよ！' : 'ガチャで ゲットしよう！'}
                     </div>
+                    {evolveLeft && <div style={{
+                fontSize: 8,
+                color: '#7A2F9E',
+                fontWeight: 800,
+                marginTop: 2
+              }}>
+                        🌟 しんかまで あと{evolveLeft}
+                      </div>}
                     {isSelected && <div style={{
                 fontSize: 8,
                 color: '#FF9800',

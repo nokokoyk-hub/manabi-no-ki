@@ -2,6 +2,7 @@
 
 > このファイルはSupabaseのDB設計の正本です。
 > テーブル変更・RLS変更・トリガー変更・Cron変更時は必ずこのファイルも更新すること。
+> 追記: 2026-12-03（JST）`profiles.fruit_collection` に `evolution`（がんばり進化の回数）を追加。表・制約・権限の変更なし。
 > 最終更新: 2026-11-02（JST）。本番DBを**読み取り専用**で照会し、現行コード（main `1277954`）と突き合わせて全面更新。
 > 前回: 2026-07-02（スレッド30）
 > 追記: 2026-11-02 17:50頃（JST）マイグレーション `relax_learning_mode_and_fruits_checks` を適用（§10 の2件を解決）。下の「この版で確認した範囲」は照会時点の記録。
@@ -97,7 +98,7 @@
 | `stripe_customer_id` | text | YES | null | Stripe顧客ID |
 | `created_at` | timestamptz | NO | now() | 作成日時 |
 | `updated_at` | timestamptz | NO | now() | 更新日時（`on_profiles_updated` トリガーで自動更新） |
-| `fruit_collection` | jsonb | YES | null | 果実コレクション（v1.0.4追加）。`{items: {fruitId: {count, firstGotAt}}, totalHarvests, lastHarvestAt, migratedAt}` |
+| `fruit_collection` | jsonb | YES | null | 果実コレクション（v1.0.4追加）。`{items: {fruitId: {count, firstGotAt, evolved?}}, totalHarvests, lastHarvestAt, migratedAt, evolution: {元キャラID: 回数}}`。`evolution` は2026-12のがんばり進化で追加（JSONの中身の追加のみ・表の変更なし）。進化で得たキャラは `items` に `evolved: true` 付きで入り、`totalHarvests` は増やさない。読み込み・端末間マージは `fruitCollection.js` の `normalizeCollection` / `mergeCollections`（回数は元キャラごとに多い方を採用） |
 
 **RLSポリシー（対象ロール: public）:**
 - SELECT: `auth.uid() = id`
