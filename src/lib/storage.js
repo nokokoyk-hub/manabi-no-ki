@@ -7,6 +7,7 @@
 
 import { supabase } from './supabase';
 import COSTUME_ITEMS_DATA, { CATEGORY_TO_SLOT, CATEGORY_ORDER, getItemById as getCostumeItemById } from '../data/costumeItems';
+import { summarizeWeak } from './weakQuestions';
 
 // ------------------------------------------
 // 🆔 デバイスID管理（レガシー・フォールバック用）
@@ -512,32 +513,14 @@ export const getWeakQuestions = async (days = 30, limit = 20) => {
     const { data, error } = await applyIdFilter(
       supabase.from('answer_history').select('question_id, is_correct')
     )
-      .gte('answered_at', since.toISOString());
+      .gte('answered_at', since.toISOString())
+      .order('answered_at', { ascending: false });
 
     if (error) throw error;
     if (!data || data.length === 0) return [];
 
-    // 問題ごとに集計
-    const stats = {};
-    data.forEach(row => {
-      if (!stats[row.question_id]) {
-        stats[row.question_id] = { question_id: row.question_id, wrong_count: 0, total_count: 0 };
-      }
-      stats[row.question_id].total_count += 1;
-      if (!row.is_correct) {
-        stats[row.question_id].wrong_count += 1;
-      }
-    });
-
-    // 誤答率を計算してソート
-    return Object.values(stats)
-      .map(s => ({
-        ...s,
-        wrong_rate: s.total_count > 0 ? s.wrong_count / s.total_count : 0,
-      }))
-      .filter(s => s.wrong_count > 0) // 1回でも間違えた問題だけ
-      .sort((a, b) => b.wrong_rate - a.wrong_rate || b.wrong_count - a.wrong_count)
-      .slice(0, limit);
+    // つづけて2回 正解した問題は「にがて」から外す（weakQuestions.js）
+    return summarizeWeak(data, limit);
   } catch (err) {
     console.error('❌ 誤答取得例外:', err);
     return [];

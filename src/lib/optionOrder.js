@@ -1,19 +1,24 @@
 // ============================================
-// 🔀 optionOrder.js - 選択肢の ならびを きめる（2026-12-03 / v1.0.19 → v1.0.20）
+// 🔀 optionOrder.js - 選択肢の ならびを きめる（2026-12-03 / v1.0.19 → v1.0.21）
 //
 // なぜ：DBの問題は こたえが 2ばんめに かたよっていた（どうとく 120問中107問、全体でも約半分）。
 //       「とりあえず 2ばん」で あたって しまわないように、出題するたびに ならびを まぜる。
 //
-// きまり（v1.0.20 で 見直し）：
-//   - 数として 正しく くらべられる 選択肢 … まぜずに「小さい順」に そろえる
+// きまり（v1.0.21）：
+//   - 画面では、ことばも 数も ぜんぶ 出題ごとに まぜる（こたえの ばんごうも いっしょに つけかえる）
+//       → v1.0.20 までは 数を「小さい順」に していたので、おなじ 問題は いつも おなじ 場所が こたえになり、
+//         「場所で おぼえて しまう」と 連絡が あった（2026-12-29）
+//
+// numericOrder（小さい順の ならび）は、画面では つかわない。問題を つくる ときの 点検（questionSql.test.js）用：
+//   - 数として 正しく くらべられる 選択肢 … 小さい順の ならびを かえす
 //       ふつうの 数（単位が ぜんぶ おなじ：12こ・8cm・3.5・50km/h・−100K など）
 //       分数（1/2・3ぶんの1。ただの 数とも くらべられる）
 //       じこく（3じ・3じはん・7じ15ふん）… 12じを またぐ ときは とけいの まわる 順（11じはん→12じ→12じはん→1じ）
 //       じかんの ながさ（1じかん15ふん・90ぷん・1ぷん50びょう）
 //       はんい（21〜38）
-//   - それ いがいは 出題ごとに ランダムに まぜる（こたえの ばんごうも いっしょに つけかえる）
+//   - それ いがいは null
 //       ことば、単位が ちがう（1km と 500m）、「2にち あと／2にち まえ」、日づけ、比（1:2）など
-//       おなじ 大きさが ある とき（1/2 と 2/4、5じ10ぷん と 4じ70ぷん）も まぜる
+//       おなじ 大きさが ある とき（1/2 と 2/4、5じ10ぷん と 4じ70ぷん）も null
 //       → v1.0.19 は 先頭の 数字だけで ならべていたので、7じ10ぷん→7じ15ふん→7じ20ぷん→7じ5ふん の ように
 //         くずれたり、DBの「2ばんめ」の かたよりが そのまま 出たり していた
 //   - 漢字モードの 選択肢（optionsAdvanced）も おなじ ならびに する
@@ -87,7 +92,7 @@ const clockOrder = (parsed) => {
   return widest > HALF_DAY / 2 ? around.slice(start).concat(around.slice(0, start)) : linear;
 };
 
-// 数として 小さい順に ならべる ときの ならび。正しく くらべられない ときは null（→ まぜる）
+// 数として 小さい順に ならべた ときの ならび（点検用）。正しく くらべられない ときは null
 export const numericOrder = (options) => {
   if (!Array.isArray(options) || options.length < 2) return null;
   const parsed = options.map(parseOption);
@@ -100,7 +105,7 @@ export const numericOrder = (options) => {
   return parsed.map((_, i) => i).sort(byValue(parsed));
 };
 
-// 「小さい順に ならべる 問題」か どうか
+// 数として くらべられる 選択肢か どうか（点検用）
 export const isNumericOptions = (options) => numericOrder(options) !== null;
 
 // 0〜n-1 を まぜた ならび（フィッシャー–イェーツ）。random は テスト用に さしかえ できる
@@ -118,7 +123,7 @@ export const arrangeOptions = (q, random = Math.random) => {
   const options = q && q.options;
   if (!Array.isArray(options) || options.length < 2) return q;
   if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct >= options.length) return q;
-  const order = numericOrder(options) || shuffledOrder(options.length, random);
+  const order = shuffledOrder(options.length, random);
   if (order.every((from, to) => from === to)) return q;
   const pick = list => order.map(i => list[i]);
   const advanced = q.optionsAdvanced;
