@@ -17,7 +17,7 @@
 // ============================================
 import fs from 'fs';
 import path from 'path';
-import { arrangeOptions, isNumericOptions } from './optionOrder';
+import { arrangeOptions, isNumericOptions, parseOption } from './optionOrder';
 
 const SQL_DIR = path.join(__dirname, '../../docs/sql');
 // options, options_advanced（または null）, correct の ならびを よみとる
@@ -63,6 +63,38 @@ test('まちがいを 作りなおす SQLは、こたえの 文字を かえず�
     if (u.advanced) expect({ ...report, advanced: u.advanced.length }).toEqual({ ...report, advanced: u.options.length });
   });
   expect(new Set(updates.map(u => u.id)).size).toBe(updates.length);
+});
+
+// jsonb_to_recordset($fix$[ … ]$fix$) の 形の なおし（2026-12-29_fix_double_answers.sql）
+const fixes = sqlFiles().flatMap(({ file, sql }) => {
+  const m = sql.match(/\$fix\$([\s\S]*?)\$fix\$/);
+  return m ? JSON.parse(m[1]).map(r => ({ file, ...r })) : [];
+});
+
+// 正しく こたえても ×に ならない ように：こたえと おなじ 大きさの 選択肢が ほかに ないか
+test('こたえと おなじ 大きさの 選択肢が ほかに ない', () => {
+  const size = o => { const p = parseOption(o); return p && [p.kind, p.value, p.value2].join('|'); };
+  expect(size('6/4')).toBe(size('3/2'));
+  expect(size('93ぷん')).toBe(size('1じかん33ぷん'));
+  rows.concat(fixes).forEach(r => {
+    const answer = size(r.options[r.correct]);
+    const same = answer ? r.options.filter((o, i) => i !== r.correct && size(o) === answer) : [];
+    expect({ id: r.id, same }).toEqual({ id: r.id, same: [] });
+  });
+});
+
+test('まるごと なおす SQLは、選択肢 4つ・漢字版も おなじ ならび', () => {
+  expect(fixes.length).toBeGreaterThan(0);
+  expect(new Set(fixes.map(r => r.id)).size).toBe(fixes.length);
+  const marks = o => o.replace(/[^0-9A-Za-z/.]/g, '');
+  fixes.forEach(r => {
+    [r.options, r.options_advanced].filter(Boolean).forEach(list => {
+      expect(list).toHaveLength(4);
+      expect(new Set(list).size).toBe(4);
+    });
+    expect(r.options[r.correct]).toBeTruthy();
+    if (r.options_advanced) expect({ id: r.id, m: r.options_advanced.map(marks) }).toEqual({ id: r.id, m: r.options.map(marks) });
+  });
 });
 
 test('問題の SQLが よみとれて、こたえの ばんごうと 選択肢が ただしい', () => {
