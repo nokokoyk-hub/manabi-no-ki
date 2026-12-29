@@ -3,6 +3,7 @@
 // DB読み込み + フォールバック（既存ハードコード問題）
 // v0.8.0: 新規作成
 // v0.9.1: 誤答優先出題ロジック追加
+// v1.0.21: ミッションで「最近出た問題は後回し」が効かない回があったのを修正
 // ============================================
 
 import { supabase } from './supabase';
@@ -197,7 +198,7 @@ export const getTodayQuestions = async (count = 5, subjectLevels = DEFAULT_SUBJE
     }
 
     console.log(`✅ DB問題取得: ${filtered.length}問中${count}問を出題`);
-    return takeBalanced(filtered, count);
+    return takeBalanced(freshFiltered, count);
   } catch (err) {
     console.warn('⚠️ DB問題取得失敗、フォールバック使用:', err.message);
     return getTodayQuestionsLocal(count, subjectLevels);

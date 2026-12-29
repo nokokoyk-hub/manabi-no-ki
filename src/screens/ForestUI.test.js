@@ -42,6 +42,8 @@ jest.mock('../lib/supabase', () => ({
 let host, root;
 const buttons = () => [...host.querySelectorAll('button')];
 const button = text => buttons().find(b => b.textContent.includes(text));
+// 選択肢は ボタンの 番号と くっつく（1 と 3 で「13」）ので、選択肢の 文字だけで ぴったり さがす
+const answer = text => [...host.querySelectorAll('.mn-answer')].find(b => b.querySelector('.mn-answer-text').textContent === text);
 const click = async node => {
   await act(async () => node.click());
 };
@@ -229,12 +231,12 @@ test('ながい せんたくしは 1れつ、こたえた後は かどの シー
   expect(host.querySelector('.mn-feedback-answer').textContent).toBe('⭕ こたえは「みんなの ちからを ひきだし いっしょに すすむこと」');
   await click(button('つぎの もんだいへ'));
   expect(grid().classList.contains('is-list')).toBe(false);
-  await click(host.querySelectorAll('.mn-answer')[3]);
+  await click(answer('13')); // 数の 選択肢も まざるので、場所では なく 文字で おす
   expect(host.querySelector('.mn-feedback').classList.contains('is-correct')).toBe(true);
   expect(host.querySelector('.mn-feedback-answer')).toBeNull();
   expect(host.querySelectorAll('.mn-answer-badge')).toHaveLength(1);
 });
-test('選択肢は 出題ごとに まざり、漢字モードでも こたえは ずれない（数字は 小さい順）', async () => {
+test('選択肢は 出題ごとに まざり、漢字モードでも こたえは ずれない（数字も まざる）', async () => {
   const random = jest.spyOn(Math, 'random').mockReturnValue(0); // まぜかたを きめうち：[b, c, d, a] の ならび
   getTodayQuestions.mockResolvedValue([{
     id: 'd2',
@@ -258,8 +260,8 @@ test('選択肢は 出題ごとに まざり、漢字モードでも こたえ�
   expect(host.querySelector('.mn-feedback').classList.contains('is-correct')).toBe(true);
   expect(recordAnswer).toHaveBeenLastCalledWith('d2', true);
   await click(button('つぎの もんだいへ'));
-  expect(texts()).toEqual(['3', '11', '12', '13']);
-  await click(button('11'));
+  expect(texts()).toEqual(['3', '12', '11', '13']);
+  await click(answer('11'));
   expect(recordAnswer).toHaveBeenLastCalledWith('m2', false);
   expect(host.querySelector('.mn-feedback-answer').textContent).toBe('⭕ こたえは「13」');
 });

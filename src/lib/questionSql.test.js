@@ -9,7 +9,7 @@
 // しらべること：
 //   1. こたえの ばんごうが 選択肢の はんいに あるか、選択肢が 4つとも ちがうか
 //   2. こたえの 場所の かたより（2026-12-03 に「こたえは 2ばんめ」に かたよっていたため）
-//      - 数として くらべられる 選択肢（optionOrder.js の isNumericOptions）… アプリは 小さい順に ならべる。
+//      - 数として くらべられる 選択肢（optionOrder.js の isNumericOptions）… 小さい順に ならべて しらべる。
 //        まちがいの 数の えらびかたで こたえが まんなかに かたよりやすいので、8問 以上 あれば
 //        4つの 場所を ぜんぶ つかい、1つの 場所が 半分を こえない ように する
 //      - それ いがい（ことば・単位が ちがう・おなじ 大きさが ある など）… アプリが 出題ごとに まぜるが、
@@ -17,7 +17,7 @@
 // ============================================
 import fs from 'fs';
 import path from 'path';
-import { arrangeOptions, isNumericOptions, parseOption } from './optionOrder';
+import { isNumericOptions, numericOrder, parseOption } from './optionOrder';
 
 const SQL_DIR = path.join(__dirname, '../../docs/sql');
 // options, options_advanced（または null）, correct の ならびを よみとる
@@ -58,8 +58,8 @@ test('まちがいを 作りなおす SQLは、こたえの 文字を かえず�
     expect({ ...report, answer: u.options[u.correct] }).toEqual({ ...report, answer: u.answer });
     expect({ ...report, wasAnswer: u.old.includes(u.answer) }).toEqual({ ...report, wasAnswer: true });
     expect({ ...report, sortable: isNumericOptions(u.options) }).toEqual({ ...report, sortable: true });
-    // DBの ならびも 画面と おなじ 小さい順に して ある
-    expect({ ...report, sameAsScreen: arrangeOptions(u) === u }).toEqual({ ...report, sameAsScreen: true });
+    // DBの ならびは 小さい順に して ある（画面では v1.0.21 から まぜて 出す）
+    expect({ ...report, order: numericOrder(u.options) }).toEqual({ ...report, order: [0, 1, 2, 3] });
     if (u.advanced) expect({ ...report, advanced: u.advanced.length }).toEqual({ ...report, advanced: u.options.length });
   });
   expect(new Set(updates.map(u => u.id)).size).toBe(updates.length);
@@ -111,8 +111,8 @@ test('こたえの 場所が かたよっていない（ファイルごと）', 
   const byFile = {};
   rows.forEach(r => {
     const kind = isNumericOptions(r.options) ? 'numeric' : 'text';
-    // 数字は アプリで 小さい順に ならぶので、ならんだ あとの 場所で しらべる
-    const shown = kind === 'numeric' ? arrangeOptions(r).correct : r.correct;
+    // 数字は 小さい順に ならべた ときの 場所で しらべる（画面では まぜるが、「まんなかの 数が こたえ」の クセを ふせぐ）
+    const shown = kind === 'numeric' ? numericOrder(r.options).indexOf(r.correct) : r.correct;
     ((byFile[r.file] ||= {})[kind] ||= []).push(shown);
   });
   Object.entries(byFile).forEach(([file, kinds]) => Object.entries(kinds).forEach(([kind, positions]) => {

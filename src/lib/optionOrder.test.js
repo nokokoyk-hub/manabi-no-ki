@@ -41,23 +41,43 @@ test('まぜると こたえの ばしょが 4つに ちらばる（2ばんめ�
   });
 });
 
-test('ふつうの 数は まぜずに 小さい順（全角・単位・小数・マイナス・はんいも）', () => {
-  expect(arrangeOptions({ options: ['13', '3', '12', '11'], correct: 0 })).toMatchObject({ options: ['3', '11', '12', '13'], correct: 3 });
-  expect(arrangeOptions({ options: ['１２', '９', '２０', '１５'], correct: 3 })).toMatchObject({ options: ['９', '１２', '１５', '２０'], correct: 2 });
-  expect(arrangeOptions({ options: ['57〜71', '21〜38', '89〜103', '39〜56'], correct: 0 })).toMatchObject({ options: ['21〜38', '39〜56', '57〜71', '89〜103'], correct: 2 });
+test('数の 選択肢も まぜる。どの 問題も こたえの 場所が 4つに ちらばる（v1.0.21）', () => {
+  const cases = [
+    { options: ['10', '11', '12', '13'], correct: 3 },
+    { options: ['1/3', '1/2', '2/3', '3/4'], correct: 0 },
+    { options: ['7じ5ふん', '7じ10ぷん', '7じ15ふん', '7じ20ぷん'], optionsAdvanced: ['7時5分', '7時10分', '7時15分', '7時20分'], correct: 1 }
+  ];
+  const random = seeded(11);
+  cases.forEach(q => {
+    const counts = [0, 0, 0, 0];
+    for (let i = 0; i < 4000; i++) {
+      const a = arrangeOptions(q, random);
+      expect(a.options[a.correct]).toBe(q.options[q.correct]);
+      if (q.optionsAdvanced) expect(a.optionsAdvanced[a.correct]).toBe(q.optionsAdvanced[q.correct]);
+      counts[a.correct]++;
+    }
+    counts.forEach(c => {
+      expect(c / 4000).toBeGreaterThan(0.2);
+      expect(c / 4000).toBeLessThan(0.3);
+    });
+  });
+});
+
+// ここから 下の「小さい順」は 点検用の numericOrder の テスト（画面の ならびでは ない）
+test('ふつうの 数の 小さい順（全角・単位・小数・マイナス・はんいも）', () => {
+  expect(sortedOf(['13', '3', '12', '11'])).toEqual(['3', '11', '12', '13']);
+  expect(sortedOf(['１２', '９', '２０', '１５'])).toEqual(['９', '１２', '１５', '２０']);
+  expect(sortedOf(['57〜71', '21〜38', '89〜103', '39〜56'])).toEqual(['21〜38', '39〜56', '57〜71', '89〜103']);
   expect(sortedOf(['8ほん', '10ぽん', '9ほん', '2ほん'])).toEqual(['2ほん', '8ほん', '9ほん', '10ぽん']); // 「ほん・ぽん」は おなじ 単位
   expect(sortedOf(['3.5', '3.8', '3.2', '4.0'])).toEqual(['3.2', '3.5', '3.8', '4.0']);
   expect(sortedOf(['0K', '100K', '-100K', '273K'])).toEqual(['-100K', '0K', '100K', '273K']);
   expect(sortedOf(['75km/h', '50km/h', '65km/h', '60km/h'])).toEqual(['50km/h', '60km/h', '65km/h', '75km/h']);
   expect(sortedOf(['500円', '200円', '750円', '600円'])).toEqual(['200円', '500円', '600円', '750円']);
-  const sorted = { options: ['1', '2', '3', '4'], correct: 2 };
-  expect(arrangeOptions(sorted, () => 0)).toBe(sorted); // もう 小さい順なら そのまま
 });
 
 test('じこくは「じ」が おなじでも ふんまで 見て 小さい順', () => {
   // v1.0.19 では 先頭の 数字だけ 見ていたので 7じ5ふん が さいごに なっていた
-  expect(arrangeOptions({ options: ['7じ10ぷん', '7じ15ふん', '7じ20ぷん', '7じ5ふん'], correct: 1 }))
-    .toMatchObject({ options: ['7じ5ふん', '7じ10ぷん', '7じ15ふん', '7じ20ぷん'], correct: 2 });
+  expect(sortedOf(['7じ10ぷん', '7じ15ふん', '7じ20ぷん', '7じ5ふん'])).toEqual(['7じ5ふん', '7じ10ぷん', '7じ15ふん', '7じ20ぷん']);
   expect(sortedOf(['10じ', '3じ', '3じはん', '6じ'])).toEqual(['3じ', '3じはん', '6じ', '10じ']);
   expect(sortedOf(['7じ', '7じはん', '8じ', '6じはん'])).toEqual(['6じはん', '7じ', '7じはん', '8じ']);
 });
@@ -89,7 +109,7 @@ test('分数は 大きさで くらべる（1/2 の 書きかたも「2ぶんの
   expect(sortedOf(['1', '1/2', '0.3', '3/4'])).toEqual(['0.3', '1/2', '3/4', '1']);
 });
 
-test('正しく くらべられない ときは 小さい順に せず まぜる', () => {
+test('正しく くらべられない ときは 小さい順を つくらない', () => {
   const shuffleCases = [
     ['1km', '500m', '2km', '800m'],                       // 単位が ちがう
     ['1/4', '2/4', '3/4', '1/2'],                         // おなじ 大きさ（2/4 と 1/2）
@@ -153,8 +173,9 @@ test('漢字モードの 選択肢も おなじ ならびに なる（数が ち
     options: ['7じ10ぷん', '7じ15ふん', '7じ20ぷん', '7じ5ふん'],
     optionsAdvanced: ['7時10分', '7時15分', '7時20分', '7時5分'],
     correct: 3
-  });
-  expect(clock.optionsAdvanced).toEqual(['7時5分', '7時10分', '7時15分', '7時20分']);
+  }, () => 0);
+  expect(clock.options).not.toEqual(['7じ10ぷん', '7じ15ふん', '7じ20ぷん', '7じ5ふん']);
+  expect(clock.optionsAdvanced).toEqual(clock.options.map(o => o.replace('じ', '時').replace(/[ふぷ]ん/, '分')));
   expect(clock.optionsAdvanced[clock.correct]).toBe('7時5分');
   const q = { options: ['a', 'b', 'c'], optionsAdvanced: ['A', 'B'], correct: 0 };
   const a = arrangeOptions(q, () => 0);
